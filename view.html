@@ -1,742 +1,194 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700;800&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --cyan: #ffcc00;
-            --dark-blue: #12193b;
-            --row-bg: #1a2245;
-            --text-color: #ffffff;
-            --status-bg: #252c33;
-            --status-bar-color: #ffcc00;
-            --top-row-bg: #15191d;
-            --elim-bg: #15191d;
-            --pred-bg: #0b0e11;
-            --pred-tag-bg: #ffb800;
-            --elim-main-bg: #e63900;
-            --elim-stats-bg: #ffaa00;
-        }
+<meta charset="UTF-8">
+<script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--cyan:#ffcc00;--dark-blue:#111113;--row-bg:#1f1f22;--text-color:#fff;--status-bg:transparent;--status-bar-color:#e4e4e4;--top-row-bg:#ee6a1f;--elim-bg:#1f1f22;--pred-bg:#0b0e11;--pred-tag-bg:#ffb800;--elim-main-bg:#f26a1b;--elim-stats-bg:#ffb21a}
+*{box-sizing:border-box;font-family:'Oswald',sans-serif}
+body{margin:0;background:transparent;overflow:hidden;width:1920px;height:1080px}
 
-        * {
-            box-sizing: border-box;
-            font-family: 'Oswald', sans-serif;
-        }
+#board{position:absolute;right:40px;bottom:40px;width:310px;background:var(--dark-blue);color:var(--text-color);box-shadow:0 10px 30px rgba(0,0,0,.5);transition:all .5s ease}
+.header-row,.team-row{display:grid;grid-template-columns:34px 38px 1fr 62px 36px 52px;align-items:center;text-align:center}
+.header-row{height:34px;font-size:13px;font-weight:700;background:var(--top-row-bg)}
+.team-row{height:32px;margin-top:2px;background:var(--row-bg);font-size:17px;font-weight:700;transition:all .3s ease}
+.team-row.eliminated{background:var(--elim-bg);opacity:.45}
+.team-row.eliminated .logo-col,.team-row.eliminated .name-col{filter:grayscale(1)}
+.logo-col{width:24px;height:24px;margin:auto}
+.logo-col img{width:100%;height:100%;object-fit:contain}
+.name-col{text-align:left;padding-left:6px;overflow:hidden;white-space:nowrap}
+.status-col{display:flex;gap:4px;justify-content:center;align-items:center;height:100%;background:var(--status-bg)}
+.bar{width:5px;height:19px;background:var(--status-bar-color);animation:liveBarPulse 1.2s infinite ease-in-out alternate}
+.bar.knocked{background:#f5b800;height:13px;align-self:flex-end;margin-bottom:6px}
+.bar.dead{background:#e3262f;animation:none}
+@keyframes liveBarPulse{0%{transform:scaleY(.85);opacity:.7}100%{transform:scaleY(1.1);opacity:1}}
+.legend{display:flex;justify-content:center;gap:16px;padding:6px 0;font-size:11px;background:var(--dark-blue)}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:5px;background:var(--status-bar-color)}
 
-        body {
-            margin: 0;
-            background: transparent;
-            overflow: hidden;
-            width: 1920px;
-            height: 1080px;
-        }
+#prediction-container{position:absolute;left:0;width:100%;top:48px;display:flex;justify-content:center;gap:12px;z-index:900}
+.pred-card{width:160px}
+.pred-top-tag{background:var(--pred-tag-bg);color:#000;font-weight:700;font-size:13px;text-align:center;width:75%;margin:0 auto;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.pred-middle-box{display:flex;height:50px;background:var(--pred-bg)}
+.pred-logo-box{width:52px;background:#fff;display:flex;align-items:center;justify-content:center;padding:4px}
+.pred-logo-box img{max-width:100%;max-height:100%}
+.pred-bars-box{flex:1;display:flex;align-items:center;justify-content:center;gap:4px}
+.pred-bars-box .bar{width:6px;height:24px;margin:0;align-self:center}
+.pred-bars-box .bar.knocked{height:16px}
+.pred-bottom-bar{background:var(--elim-main-bg);color:#fff;font-size:14px;font-weight:700;text-align:center;padding:3px 0}
+.trigger-animate{animation:slideUpFade .5s ease-out forwards}
+.trigger-card-animate{animation:slideUpFade .4s ease-out forwards}
+@keyframes slideUpFade{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
 
-        /* LEADERBOARD BOARD RIGHT SIDE */
-        #board {
-            position: absolute;
-            right: 40px;
-            bottom: 40px;
-            background: var(--dark-blue);
-            padding: 8px;
-            border-radius: 4px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            transition: all 0.5s ease;
-        }
+#elim-banner{position:absolute;left:50%;top:209px;transform:translateX(-50%);display:none;z-index:1000;perspective:1200px}
+#elim-banner.show{display:block}
+#elim-banner.show .elim-card{animation:exactPageUnfold .6s cubic-bezier(.175,.885,.32,1.275) forwards}
+#elim-banner.hide-anim .elim-card{animation:exactPageFold .4s ease-in forwards}
+.elim-card{display:flex;position:relative;height:110px;opacity:0;transform-origin:left center;box-shadow:0 15px 35px rgba(0,0,0,.6)}
+.elim-rank-tag{position:absolute;top:-18px;left:-14px;background:#111;color:var(--cyan);border:2px solid var(--pred-tag-bg);font-size:24px;font-weight:700;padding:0 8px;z-index:2}
+.elim-logo-container{width:120px;background:#fff;display:flex;align-items:center;justify-content:center;padding:10px;overflow:hidden}
+.elim-logo-container img{max-width:100%;max-height:100%}
+#elim-name-text{display:none;color:#111;font-size:22px;font-weight:700;white-space:nowrap}
+.elim-right-content{width:330px;text-align:center;font-weight:700}
+.elim-main-banner{height:70px;background:var(--elim-main-bg);color:#fff;font-size:48px;line-height:70px;letter-spacing:1px}
+.elim-stats-bar{height:40px;background:var(--elim-stats-bg);color:#111;font-size:20px;line-height:40px;display:flex;justify-content:center;gap:16px}
+@keyframes exactPageUnfold{0%{opacity:0;transform:rotateY(-90deg) scaleX(.3)}70%{transform:rotateY(12deg) scaleX(1.02)}100%{opacity:1;transform:rotateY(0) scaleX(1)}}
+@keyframes exactPageFold{0%{opacity:1;transform:rotateY(0) scaleX(1)}100%{opacity:0;transform:rotateY(-80deg) scaleX(.4)}}
 
-        .header-row, .team-row {
-            display: grid;
-            grid-template-columns: 25px 30px 45px 45px 30px 35px;
-            align-items: center;
-            gap: 2px;
-            color: var(--text-color);
-        }
-
-        .header-row {
-            font-size: 11px;
-            color: var(--cyan);
-            background: var(--top-row-bg);
-            border-bottom: 1px solid rgba(255,255,255,0.2);
-            margin-bottom: 4px;
-            text-align: center;
-        }
-
-        .team-row {
-            background: var(--row-bg);
-            height: 32px;
-            margin-bottom: 2px;
-            transition: all 0.3s ease;
-        }
-
-        .team-row.eliminated {
-            background: var(--elim-bg) !important;
-            opacity: 0.4;
-            filter: grayscale(1);
-        }
-
-        .logo-col {
-            width: 22px;
-            height: 22px;
-            background: transparent;
-            border-radius: 2px;
-            margin: auto;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .logo-col img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-        }
-
-        .name-col {
-            padding-left: 5px;
-            font-weight: bold;
-            font-size: 13px;
-            overflow: hidden;
-            white-space: nowrap;
-            text-transform: uppercase;
-        }
-
-        /* ALIVE STATUS BARS & ANIMATION */
-        .status-col {
-            display: flex;
-            gap: 3px;
-            justify-content: center;
-            background: var(--status-bg);
-            height: 100%;
-            align-items: center;
-            padding: 0 4px;
-        }
-
-        .bar {
-            width: 5px;
-            height: 18px;
-            background: var(--status-bar-color);
-            box-shadow: 0 0 8px var(--status-bar-color);
-            animation: liveBarPulse 1.2s infinite ease-in-out alternate;
-        }
-
-        .bar.dead {
-            background: #333333 !important;
-            box-shadow: none !important;
-            opacity: 0.3;
-            animation: none !important;
-        }
-
-        .total-box {
-            background: var(--cyan);
-            color: #000;
-            height: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 900;
-        }
-
-        @keyframes liveBarPulse {
-            0% { transform: scaleY(0.85); opacity: 0.7; }
-            100% { transform: scaleY(1.1); opacity: 1; box-shadow: 0 0 10px var(--status-bar-color); }
-        }
-
-        /* WINNING PREDICTION LAYOUT */
-        #prediction-container {
-            position: absolute;
-            left: 0;
-            width: 100%;
-            top: 48px;
-            display: flex;
-            justify-content: center;
-            gap: 12px;
-            z-index: 900;
-            transition: all 0.5s ease;
-        }
-
-        .pred-card {
-            display: flex;
-            flex-direction: column;
-            width: 160px;
-            position: relative;
-            transition: all 0.4s ease;
-        }
-
-        .pred-top-tag {
-            background: var(--pred-tag-bg);
-            color: #000000;
-            font-weight: 800;
-            font-size: 13px;
-            text-align: center;
-            width: 75%;
-            margin: 0 auto;
-            padding: 1px 0;
-            border-radius: 2px 2px 0 0;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            z-index: 2;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
-        }
-
-        .pred-middle-box {
-            display: flex;
-            height: 50px;
-            background: var(--pred-bg);
-            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-        }
-
-        .pred-logo-box {
-            width: 52px;
-            height: 100%;
-            background: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 4px;
-        }
-
-        .pred-logo-box img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-        }
-
-        .pred-bars-box {
-            flex: 1;
-            background: var(--status-bg);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 4px;
-        }
-
-        .pred-player-bar {
-            width: 6px;
-            height: 24px;
-            border-radius: 1px;
-            transition: all 0.3s ease;
-        }
-
-        .pred-player-bar.alive {
-            background: var(--status-bar-color);
-            box-shadow: 0 0 8px var(--status-bar-color);
-            opacity: 1;
-        }
-
-        .pred-player-bar.dead {
-            background: #444444;
-            box-shadow: none;
-            opacity: 0.3;
-        }
-
-        .pred-bottom-bar {
-            background: var(--elim-main-bg);
-            color: #ffffff;
-            font-size: 14px;
-            font-weight: 800;
-            text-align: center;
-            padding: 3px 0;
-            letter-spacing: 0.5px;
-            box-shadow: 0 3px 6px rgba(0,0,0,0.4);
-        }
-
-        .trigger-animate {
-            animation: slideUpFade 0.5s ease-out forwards;
-        }
-        .trigger-card-animate {
-            animation: slideUpFade 0.4s ease-out forwards;
-        }
-
-        @keyframes slideUpFade {
-            from { opacity: 0; transform: translateY(30px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        /* ELIMINATION BANNER POPUP */
-        #elim-banner {
-            position: absolute;
-            left: 50%;
-            top: 209px;
-            transform: translateX(-50%);
-            display: none;
-            z-index: 1000;
-            perspective: 1200px;
-        }
-
-        #elim-banner.show {
-            display: block;
-        }
-
-        #elim-banner.show .elim-card {
-            animation: exactPageUnfold 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-        }
-
-        #elim-banner.hide-anim .elim-card {
-            animation: exactPageFold 0.4s ease-in forwards;
-        }
-
-        .elim-card {
-            display: flex;
-            align-items: stretch;
-            position: relative;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8);
-            transform-origin: left center;
-            opacity: 0;
-            background: #ffffff;
-        }
-
-        .elim-rank-tag {
-            position: absolute;
-            top: -15px;
-            left: -15px;
-            background: var(--pred-tag-bg);
-            color: #000000;
-            font-size: 26px;
-            font-weight: 800;
-            padding: 2px 10px;
-            line-height: 1;
-            box-shadow: 2px 4px 10px rgba(0,0,0,0.5);
-            z-index: 20;
-        }
-
-        .elim-logo-container {
-            width: 80px;
-            height: 80px;
-            background: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 6px;
-            z-index: 10;
-        }
-
-        .elim-logo-container img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-        }
-
-        .elim-right-content {
-            display: flex;
-            flex-direction: column;
-            width: 440px;
-        }
-
-        .elim-main-banner {
-            background: var(--elim-main-bg);
-            height: 50px;
-            display: flex;
-            align-items: center;
-            padding-left: 18px;
-        }
-
-        .elim-main-banner span {
-            font-size: 38px;
-            font-weight: 800;
-            color: #ffffff;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            line-height: 1;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 410px;
-        }
-
-        .elim-stats-bar {
-            background: var(--elim-stats-bg);
-            height: 30px;
-            display: flex;
-            align-items: center;
-            padding-left: 18px;
-            gap: 12px;
-            color: #000000;
-            font-size: 18px;
-            font-weight: 800;
-            text-transform: uppercase;
-            white-space: nowrap;
-            overflow: hidden;
-        }
-
-        .elim-stats-bar .elim-label {
-            color: #cc0000;
-            font-weight: 800;
-        }
-
-        .elim-stats-bar .sep {
-            font-weight: 400;
-            opacity: 0.4;
-        }
-
-        @keyframes exactPageUnfold {
-            0% { opacity: 0; transform: rotateY(-90deg) scaleX(0.3); }
-            70% { transform: rotateY(12deg) scaleX(1.02); }
-            100% { opacity: 1; transform: rotateY(0deg) scaleX(1); }
-        }
-
-        @keyframes exactPageFold {
-            0% { opacity: 1; transform: rotateY(0deg) scaleX(1); }
-            100% { opacity: 0; transform: rotateY(-80deg) scaleX(0.4); }
-        }
-
-        /* CUSTOM GFX TRANSPARENT LAYOUT MODE */
-        body.transparent-mode #board,
-        body.transparent-mode .header-row,
-        body.transparent-mode .team-row,
-        body.transparent-mode .status-col,
-        body.transparent-mode .total-box,
-        body.transparent-mode .pred-middle-box,
-        body.transparent-mode .pred-logo-box,
-        body.transparent-mode .pred-bars-box,
-        body.transparent-mode .pred-bottom-bar,
-        body.transparent-mode .pred-top-tag,
-        body.transparent-mode .elim-card,
-        body.transparent-mode .elim-logo-container,
-        body.transparent-mode .elim-main-banner,
-        body.transparent-mode .elim-stats-bar {
-            background: transparent !important;
-            box-shadow: none !important;
-            border: none !important;
-        }
-
-        /* VISUAL CLICK-TO-COLOR PICKER MODE STYLES */
-        body.picker-active * {
-            cursor: crosshair !important;
-        }
-        body.picker-active *:hover {
-            outline: 2px dashed #00f2ff !important;
-            outline-offset: -2px;
-        }
-    </style>
+body.transparent-mode :is(#board,.header-row,.team-row,.status-col,.total-box,.legend,.pred-middle-box,.pred-logo-box,.pred-bars-box,.pred-bottom-bar,.pred-top-tag,.elim-card,.elim-logo-container,.elim-main-banner,.elim-stats-bar){background:transparent!important;box-shadow:none!important;border:none!important}
+body.picker-active *{cursor:crosshair!important}
+body.picker-active *:hover{outline:2px dashed #00f2ff!important;outline-offset:-2px}
+</style>
 </head>
 <body>
-
-    <!-- ELIMINATION BANNER POPUP -->
-    <div id="elim-banner">
-        <div class="elim-card" data-var="elim-main-bg">
-            <div class="elim-rank-tag" id="elim-rank-tag" data-var="pred-tag-bg">#5</div>
-            <div class="elim-logo-container">
-                <img id="elim-logo-img" src="" onerror="this.style.display='none'">
-            </div>
-            <div class="elim-right-content">
-                <div class="elim-main-banner" data-var="elim-main-bg">
-                    <span id="elim-name-text">TEAM</span>
-                </div>
-                <div class="elim-stats-bar" data-var="elim-stats-bg">
-                    <span class="elim-label">ELIMINATED</span>
-                    <span class="sep">|</span>
-                    <span id="elim-fin-text">1 FINISHES</span>
-                    <span class="sep">|</span>
-                    <span id="elim-pos-text">3 PLACE PTS.</span>
-                </div>
-            </div>
-        </div>
+<div id="elim-banner">
+  <div class="elim-card" data-var="elim-main-bg">
+    <div class="elim-rank-tag" id="elim-rank-tag" data-var="pred-tag-bg"></div>
+    <div class="elim-logo-container"><img id="elim-logo-img"><span id="elim-name-text"></span></div>
+    <div class="elim-right-content">
+      <div class="elim-main-banner" data-var="elim-main-bg">ELIMINATED</div>
+      <div class="elim-stats-bar" data-var="elim-stats-bg"><span id="elim-fin-text"></span><span>|</span><span id="elim-pos-text"></span></div>
     </div>
+  </div>
+</div>
+<div id="prediction-container"></div>
+<div id="board" data-var="dark-blue"></div>
 
-    <!-- WINNING PREDICTION FORECAST -->
-    <div id="prediction-container"></div>
+<script>
+firebase.initializeApp({ databaseURL: "https://bgmi-overlay-default-rtdb.firebaseio.com" });
+const db = firebase.database(), SYNC_PATH = 'TournamentData/LiveSession';
+const $ = id => document.getElementById(id);
+const VARS = ['cyan','dark-blue','row-bg','text-color','status-bg','status-bar-color','top-row-bg','elim-bg','pred-bg','pred-tag-bg','elim-main-bg','elim-stats-bg'];
+let currentElimId = "", firstLoad = true, teamsData = [], predData = null, animateNext = true, picker = false;
 
-    <!-- LEADERBOARD SIDEBAR -->
-    <div id="board" data-var="dark-blue"></div>
+const num = v => parseInt(v) || 0;
+const total = t => num(t.prevFin) + num(t.fin) + num(t.prevPos) + num(t.pos);
+const alive = t => t.alive || [1,1,1,1];
+// 1 = alive, 2 = knocked, 0 = eliminated
+const bars = t => alive(t).map(a => `<div class="bar ${a == 2 ? 'knocked' : a == 1 ? '' : 'dead'}" data-var="status-bar-color"></div>`).join('');
+const logo = src => src && src.trim() ? `<img src="${src}" onerror="this.style.opacity=0">` : '';
 
-    <script>
-        const firebaseConfig = { databaseURL: "https://bgmi-overlay-default-rtdb.firebaseio.com" };
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.database();
-        const SYNC_PATH = 'TournamentData/LiveSession';
+db.ref(SYNC_PATH).on('value', snap => {
+  const data = snap.val(); if (!data) return;
+  const cfg = data.config || {};
+  VARS.forEach(k => { if (cfg[k]) document.documentElement.style.setProperty('--' + k, cfg[k]); });
+  picker = !!data.pickerActive;
+  document.body.classList.toggle('picker-active', picker);
+  document.body.classList.toggle('transparent-mode', !!data.transparentLayout);
+  teamsData = Object.values(data.teams || []);
+  predData = data.predictions || data.predictionForecast || data.winningForecast || data.wwcdPrediction || null;
 
-        let currentElimId = "";
-        let firstLoad = true;   // FIX: overlay reload par purana elimination banner dobara na chale
-        let cachedTeamsData = [];
-        let cachedPredData = null;
-        let shouldAnimateNextRender = true;
-        let pickerModeActive = false;
+  const e = data.lastEliminated;
+  if (firstLoad) { firstLoad = false; if (e) currentElimId = e.id; }
+  if (e && e.id !== currentElimId) { currentElimId = e.id; showElim(e); }
+  render();
+});
 
-        // DYNAMIC COLOR CONFIG MAPPER
-        const COLOR_MAP = {
-            'cyan': '--cyan',
-            'dark-blue': '--dark-blue',
-            'row-bg': '--row-bg',
-            'text-color': '--text-color',
-            'status-bg': '--status-bg',
-            'status-bar-color': '--status-bar-color',
-            'top-row-bg': '--top-row-bg',
-            'elim-bg': '--elim-bg',
-            'pred-bg': '--pred-bg',
-            'pred-tag-bg': '--pred-tag-bg',
-            'elim-main-bg': '--elim-main-bg',
-            'elim-stats-bg': '--elim-stats-bg'
-        };
+let hideTimer, removeTimer;
+function showElim(e) {
+  const name = (e.name || e.teamName || 'TEAM').toString().toUpperCase();
+  const img = $('elim-logo-img'), label = $('elim-name-text');
+  const fallback = () => { img.style.display = 'none'; label.style.display = 'block'; };
+  label.innerText = name; label.style.display = 'none';
+  img.onerror = fallback;
+  if (e.logo && e.logo.trim()) { img.style.display = 'block'; img.src = e.logo; } else fallback();
 
-        db.ref(SYNC_PATH).on('value', (snap) => {
-            const data = snap.val(); if(!data) return;
-            const cfg = data.config || {};
+  const r = e.rank || 0;
+  $('elim-rank-tag').innerText = '#' + (r || 1);
+  $('elim-fin-text').innerText = `${e.finishes || 0} FINISHES`;
+  $('elim-pos-text').innerText = `${[0,10,6,5,4,3,2,1,1][r] || 0} PLACE PTS.`;
 
-            // DYNAMICALLY SET ALL ROOT CSS VARIABLES
-            Object.keys(COLOR_MAP).forEach(k => {
-                if (cfg[k]) {
-                    document.documentElement.style.setProperty(COLOR_MAP[k], cfg[k]);
-                }
-            });
+  const banner = $('elim-banner');
+  clearTimeout(hideTimer); clearTimeout(removeTimer);
+  banner.classList.remove('show','hide-anim'); void banner.offsetWidth; banner.classList.add('show');
+  hideTimer = setTimeout(() => {
+    banner.classList.add('hide-anim');
+    removeTimer = setTimeout(() => banner.classList.remove('show','hide-anim'), 400);
+  }, 5000);
+}
 
-            // PICKER MODE SYNC FROM ADMIN
-            pickerModeActive = !!data.pickerActive;
-            if(pickerModeActive) {
-                document.body.classList.add('picker-active');
-            } else {
-                document.body.classList.remove('picker-active');
-            }
+function render() {
+  const board = $('board'), pred = $('prediction-container');
+  const living = teamsData.filter(t => t.alive && t.alive.some(a => a != 0));
+  const showPred = living.length >= 2 && living.length <= 5;
+  board.style.display = showPred ? 'none' : 'block';
+  pred.style.display = showPred ? 'flex' : 'none';
+  board.classList.remove('trigger-animate'); pred.classList.remove('trigger-animate');
+  const anim = animateNext; animateNext = false;
+  if (anim) { void board.offsetWidth; (showPred ? pred : board).classList.add('trigger-animate'); }
+  const card = i => anim ? `style="animation-delay:${i * 0.04 + 0.1}s"` : '';
+  if (showPred) renderPrediction(living, anim, card); else pred.innerHTML = '';
 
-            // TRANSPARENT LAYOUT TOGGLE SYNC
-            if (data.transparentLayout) {
-                document.body.classList.add('transparent-mode');
-            } else {
-                document.body.classList.remove('transparent-mode');
-            }
+  let h = `<div class="header-row" data-var="top-row-bg"><div>#</div><div></div><div style="text-align:left;padding-left:6px">TEAM</div><div>STATUS</div><div>FIN.</div><div>TOTAL</div></div>`;
+  [...teamsData].sort((a,b) => total(b) - total(a)).forEach((t,i) => {
+    const out = t.elim || alive(t).every(a => a == 0);
+    h += `<div class="team-row ${out ? 'eliminated' : ''} ${anim ? 'trigger-card-animate' : ''}" ${card(i)} data-var="row-bg">
+      <div>${i+1}</div><div class="logo-col">${logo(t.logo)}</div>
+      <div class="name-col" data-var="text-color">${t.name || 'TEAM'}</div>
+      <div class="status-col" data-var="status-bg">${bars(t)}</div>
+      <div>${num(t.fin)}</div><div class="total-box">${total(t)}</div></div>`;
+  });
+  board.innerHTML = h + `<div class="legend"><span><i></i>ALIVE</span><span><i style="background:#f5b800"></i>KNOCKED</span><span><i style="background:#e3262f"></i>ELIMINATED</span></div>`;
+}
 
-            cachedTeamsData = data.teams || [];
-            cachedPredData = data.predictions || data.predictionForecast || data.winningForecast || data.wwcdPrediction || null;
+function renderPrediction(living, anim, card) {
+  let list = [];
+  Object.values(predData || {}).forEach(p => {
+    const t = living.find(x => (x.name || '').toLowerCase().trim() === (p.name || '').toLowerCase().trim());
+    if (t) list.push({ ...t, logo: t.logo || p.logo, wwcd: p.wwcd || p.winChance || '20%' });
+  });
+  if (!list.length) {
+    const score = t => total(t) + alive(t).filter(a => a != 0).length * 4;
+    const sum = living.reduce((s,t) => s + score(t), 0) || 1;
+    list = living.map(t => ({ ...t, wwcd: Math.round(score(t) / sum * 100) + '%' })).sort((a,b) => parseInt(b.wwcd) - parseInt(a.wwcd));
+  }
+  $('prediction-container').innerHTML = list.slice(0,5).map((p,i) => `
+    <div class="pred-card ${anim ? 'trigger-card-animate' : ''}" ${card(i)}>
+      <div class="pred-top-tag" data-var="pred-tag-bg">${p.name || 'TEAM'}</div>
+      <div class="pred-middle-box" data-var="pred-bg"><div class="pred-logo-box">${logo(p.logo)}</div>
+      <div class="pred-bars-box" data-var="status-bg">${bars(p)}</div></div>
+      <div class="pred-bottom-bar" data-var="elim-main-bg">WWCD - ${String(p.wwcd).replace('%','')}%</div>
+    </div>`).join('');
+}
 
-            // Pehli baar load hone par purane elimination ko sirf yaad rakho, banner mat dikhao
-            if (firstLoad) {
-                firstLoad = false;
-                if (data.lastEliminated) currentElimId = data.lastEliminated.id;
-            }
+document.addEventListener('click', e => {
+  const target = picker && e.target.closest('[data-var]');
+  if (!target) return;
+  e.preventDefault();
+  const key = target.dataset.var;
+  const now = getComputedStyle(document.documentElement).getPropertyValue('--' + key).trim();
+  const next = prompt(`Editing Color for element: ${key}\nEnter Hex or Color Code:`, now);
+  if (next) db.ref(SYNC_PATH + '/config/' + key).set(next.trim());
+});
 
-            // ELIMINATION POPUP TRIGGER
-            if(data.lastEliminated && data.lastEliminated.id !== currentElimId) {
-                currentElimId = data.lastEliminated.id;
-
-                document.getElementById('elim-rank-tag').innerText = `#${data.lastEliminated.rank || 1}`;
-
-                // TEAM NAME + LOGO (fallback: teams list se dhoondo)
-                let elimName = data.lastEliminated.name || data.lastEliminated.teamName || '';
-                let elimLogo = data.lastEliminated.logo || '';
-
-                if (!elimName || !elimLogo) {
-                    const m = (Array.isArray(cachedTeamsData) ? cachedTeamsData : Object.values(cachedTeamsData)).find(t =>
-                        t && (
-                            t.id == data.lastEliminated.id ||
-                            (t.logo && t.logo === data.lastEliminated.logo)
-                        )
-                    );
-                    if (m) {
-                        if (!elimName) elimName = m.name;
-                        if (!elimLogo) elimLogo = m.logo;
-                    }
-                }
-                document.getElementById('elim-name-text').innerText = (elimName || 'TEAM').toString().toUpperCase();
-
-                const logoImg = document.getElementById('elim-logo-img');
-                if(elimLogo && elimLogo.trim() !== "") {
-                    logoImg.src = elimLogo;
-                    logoImg.style.display = 'block';
-                } else {
-                    logoImg.style.display = 'none';
-                }
-
-                document.getElementById('elim-fin-text').innerText = `${data.lastEliminated.finishes || 0} FINISHES`;
-                let posPoints = 0;
-                let r = data.lastEliminated.rank || 0;
-                if(r === 1) posPoints = 10;
-                else if(r === 2) posPoints = 6;
-                else if(r === 3) posPoints = 5;
-                else if(r === 4) posPoints = 4;
-                else if(r === 5) posPoints = 3;
-                else if(r === 6) posPoints = 2;
-                else if(r === 7 || r === 8) posPoints = 1;
-
-                document.getElementById('elim-pos-text').innerText = `${posPoints} PLACE PTS.`;
-
-                const banner = document.getElementById('elim-banner');
-                banner.classList.remove('show', 'hide-anim');
-                void banner.offsetWidth;
-                banner.classList.add('show');
-
-                setTimeout(() => {
-                    banner.classList.add('hide-anim');
-                    setTimeout(() => { banner.classList.remove('show', 'hide-anim'); }, 400);
-                }, 5000);
-            }
-
-            render(cachedTeamsData, cachedPredData);
-        });
-
-        // CLICK EVENT LISTENER FOR VISUAL MOUSE CLICK COLOR PICKING
-        document.addEventListener('click', (e) => {
-            if(!pickerModeActive) return;
-
-            let target = e.target.closest('[data-var]');
-            if(target) {
-                e.preventDefault();
-                e.stopPropagation();
-                let varKey = target.getAttribute('data-var');
-
-                let currentColor = getComputedStyle(document.documentElement).getPropertyValue(COLOR_MAP[varKey]).trim();
-                let newColor = prompt(`Editing Color for element: ${varKey}\nEnter Hex or Color Code:`, currentColor);
-
-                if(newColor) {
-                    db.ref(SYNC_PATH + '/config/' + varKey).set(newColor.trim());
-                }
-            }
-        });
-
-        function render(teams, predData) {
-            const board = document.getElementById('board');
-            const predContainer = document.getElementById('prediction-container');
-
-            const aliveTeams = teams.filter(t => t.alive && t.alive.some(a => a == 1 || a == '1'));
-            const showPrediction = aliveTeams.length <= 5 && aliveTeams.length >= 2;
-
-            if (showPrediction) {
-                board.style.display = 'none';
-                predContainer.style.display = 'flex';
-            } else {
-                board.style.display = 'block';
-                predContainer.style.display = 'none';
-                predContainer.innerHTML = '';
-            }
-
-            board.classList.remove('trigger-animate');
-            predContainer.classList.remove('trigger-animate');
-
-            if (shouldAnimateNextRender) {
-                void board.offsetWidth;
-                void predContainer.offsetWidth;
-                if (!showPrediction) board.classList.add('trigger-animate');
-                if (showPrediction) predContainer.classList.add('trigger-animate');
-                shouldAnimateNextRender = false;
-            }
-
-            if (showPrediction) {
-                renderPrediction(predData, aliveTeams, predContainer.classList.contains('trigger-animate'));
-            }
-
-            let h = `<div class="header-row" data-var="top-row-bg"><div data-var="cyan">#</div><div>LOGO</div><div style="text-align:left;">TEAM</div><div style="text-align:center;">STATUS</div><div>FIN.</div><div>TOTAL</div></div>`;
-
-            const sortedTeams = [...teams].sort((a,b)=> {
-                let totalA = ((parseInt(a.prevFin) || 0) + (parseInt(a.fin) || 0)) + ((parseInt(a.prevPos) || 0) + (parseInt(a.pos) || 0));
-                let totalB = ((parseInt(b.prevFin) || 0) + (parseInt(b.fin) || 0)) + ((parseInt(b.prevPos) || 0) + (parseInt(b.pos) || 0));
-                return totalB - totalA;
-            });
-
-            sortedTeams.forEach((t, i) => {
-                let currentKills = parseInt(t.fin) || 0;
-                let overallTotal = ((parseInt(t.prevFin) || 0) + currentKills) + ((parseInt(t.prevPos) || 0) + (parseInt(t.pos) || 0));
-                let logoSrc = (t.logo && t.logo.trim() !== '') ? `<img src="${t.logo}" onerror="this.style.opacity='0'">` : '';
-                let isEliminated = t.elim || (t.alive && t.alive.every(a => a == 0 || a == '0'));
-
-                let cardAnimClass = board.classList.contains('trigger-animate') ? 'trigger-card-animate' : '';
-                let cardDelay = cardAnimClass !== '' ? `style="animation-delay: ${(i * 0.04) + 0.1}s"` : '';
-
-                h += `<div class="team-row ${isEliminated ? 'eliminated' : ''} ${cardAnimClass}" ${cardDelay} data-var="row-bg">
-                    <div style="text-align:center;">${i+1}</div>
-                    <div class="logo-col">${logoSrc}</div>
-                    <div class="name-col" data-var="text-color">${t.name || 'TEAM'}</div>
-                    <div class="status-col" data-var="status-bg">${(t.alive || [1,1,1,1]).map(a => `<div class="bar ${a == 1 || a == '1' ? '' : 'dead'}" data-var="status-bar-color"></div>`).join('')}</div>
-                    <div style="text-align:center;">${currentKills}</div>
-                    <div class="total-box" data-var="cyan">${overallTotal}</div>
-                </div>`;
-            });
-            board.innerHTML = h;
-        }
-
-        function renderPrediction(rawPredData, aliveTeams, isAnimating) {
-            const container = document.getElementById('prediction-container');
-            let displayList = [];
-
-            if (rawPredData) {
-                let rawList = Array.isArray(rawPredData) ? rawPredData : Object.values(rawPredData);
-
-                rawList.forEach(p => {
-                    let liveTeam = aliveTeams.find(t => (t.name || '').toLowerCase().trim() === (p.name || '').toLowerCase().trim());
-                    if (liveTeam) {
-                        displayList.push({
-                            name: liveTeam.name,
-                            logo: liveTeam.logo || p.logo,
-                            alive: liveTeam.alive,
-                            wwcd: p.wwcd || p.winChance || '20%'
-                        });
-                    }
-                });
-            }
-
-            if (displayList.length === 0 && aliveTeams.length >= 2) {
-                let totalScoreSum = aliveTeams.reduce((acc, t) => {
-                    let totalPts = ((parseInt(t.prevFin) || 0) + (parseInt(t.fin) || 0)) + ((parseInt(t.prevPos) || 0) + (parseInt(t.pos) || 0));
-                    let aliveCount = t.alive.filter(a => a == 1 || a == '1').length;
-                    return acc + (totalPts + (aliveCount * 4));
-                }, 0) || 1;
-
-                displayList = aliveTeams.map(t => {
-                    let totalPts = ((parseInt(t.prevFin) || 0) + (parseInt(t.fin) || 0)) + ((parseInt(t.prevPos) || 0) + (parseInt(t.pos) || 0));
-                    let aliveCount = t.alive.filter(a => a == 1 || a == '1').length;
-                    let prob = Math.round((((totalPts + (aliveCount * 4)) / totalScoreSum) * 100));
-                    return {
-                        name: t.name,
-                        logo: t.logo,
-                        alive: t.alive,
-                        wwcd: prob + '%'
-                    };
-                }).sort((a,b) => parseInt(b.wwcd) - parseInt(a.wwcd));
-            }
-
-            if (displayList.length === 0) {
-                container.innerHTML = "";
-                return;
-            }
-
-            let html = "";
-            let cardAnimClass = isAnimating ? 'trigger-card-animate' : '';
-
-            displayList.slice(0, 5).forEach((p, idx) => {
-                let logoSrc = p.logo && p.logo.trim() !== "" ? p.logo : "";
-                let pctText = p.wwcd ? (p.wwcd.toString().includes('%') ? p.wwcd : p.wwcd + '%') : '20%';
-                let cardDelay = cardAnimClass !== '' ? `style="animation-delay: ${(idx * 0.05) + 0.15}s"` : '';
-
-                let playerAliveArr = p.alive || [1, 1, 1, 1];
-
-                html += `
-                    <div class="pred-card ${cardAnimClass}" ${cardDelay}>
-                        <div class="pred-top-tag" data-var="pred-tag-bg">${p.name || 'TEAM'}</div>
-                        <div class="pred-middle-box" data-var="pred-bg">
-                            <div class="pred-logo-box">
-                                ${logoSrc ? `<img src="${logoSrc}">` : ''}
-                            </div>
-                            <div class="pred-bars-box" data-var="status-bg">
-                                <div class="pred-player-bar ${playerAliveArr[0] == 1 || playerAliveArr[0] == '1' ? 'alive' : 'dead'}" data-var="status-bar-color"></div>
-                                <div class="pred-player-bar ${playerAliveArr[1] == 1 || playerAliveArr[1] == '1' ? 'alive' : 'dead'}" data-var="status-bar-color"></div>
-                                <div class="pred-player-bar ${playerAliveArr[2] == 1 || playerAliveArr[2] == '1' ? 'alive' : 'dead'}" data-var="status-bar-color"></div>
-                                <div class="pred-player-bar ${playerAliveArr[3] == 1 || playerAliveArr[3] == '1' ? 'alive' : 'dead'}" data-var="status-bar-color"></div>
-                            </div>
-                        </div>
-                        <div class="pred-bottom-bar" data-var="elim-main-bg">WWCD - ${pctText}</div>
-                    </div>
-                `;
-            });
-            container.innerHTML = html;
-        }
-
-        setInterval(() => {
-            const board = document.getElementById('board');
-            const predContainer = document.getElementById('prediction-container');
-
-            board.style.opacity = "0";
-            predContainer.style.opacity = "0";
-
-            setTimeout(() => {
-                if(cachedTeamsData.length > 0) {
-                    shouldAnimateNextRender = true;
-                    board.style.opacity = "1";
-                    predContainer.style.opacity = "1";
-                    render(cachedTeamsData, cachedPredData);
-                }
-            }, 300);
-        }, 30000);
-    </script>
+setInterval(() => {
+  $('board').style.opacity = $('prediction-container').style.opacity = '0';
+  setTimeout(() => {
+    $('board').style.opacity = $('prediction-container').style.opacity = '1';
+    if (teamsData.length) { animateNext = true; render(); }
+  }, 300);
+}, 30000);
+</script>
 </body>
 </html>
