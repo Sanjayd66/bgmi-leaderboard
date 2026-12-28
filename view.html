@@ -60,6 +60,11 @@ body{margin:0;background:transparent;overflow:hidden;width:1920px;height:1080px}
 body.transparent-mode :is(#board,.header-row,.team-row,.status-col,.total-box,.legend,.pred-middle-box,.pred-logo-box,.pred-bars-box,.pred-bottom-bar,.pred-top-tag,.elim-card,.elim-logo-container,.elim-main-banner,.elim-stats-bar){background:transparent!important;box-shadow:none!important;border:none!important}
 body.picker-active *{cursor:crosshair!important}
 body.picker-active *:hover{outline:2px dashed #00f2ff!important;outline-offset:-2px}
+#photo-slot{position:absolute;right:40px;bottom:720px;width:310px;height:220px;display:none;align-items:center;justify-content:center;border:2px dashed #00f2ff;color:#00f2ff;font-size:22px;pointer-events:none}
+body.picker-active #photo-slot{display:flex}
+#color-box{position:fixed;left:40px;top:40px;width:340px;padding:16px;display:none;z-index:3000;background:#15191d;color:#fff;border:1px solid #00f2ff;border-radius:8px;font-size:18px}
+#color-box input,#color-box button{width:100%;margin-top:10px;padding:8px;font-size:18px}
+#color-box button{border:0;border-radius:4px;background:#0088ff;color:#fff;cursor:pointer!important}
 </style>
 </head>
 <body>
@@ -75,6 +80,14 @@ body.picker-active *:hover{outline:2px dashed #00f2ff!important;outline-offset:-
 </div>
 <div id="prediction-container"></div>
 <div id="board" data-var="dark-blue"></div>
+<div id="photo-slot">PLAYER PHOTO YAHAN</div>
+<div id="color-box">
+  <div id="color-title"></div>
+  <button id="color-pick">🎯 Screen se pick karo</button>
+  <input id="color-value" placeholder="#ff6600">
+  <button id="color-save" style="background:#2ed573">Save</button>
+  <button id="color-cancel" style="background:#e63900">Cancel</button>
+</div>
 
 <script>
 firebase.initializeApp({ databaseURL: "https://bgmi-overlay-default-rtdb.firebaseio.com" });
@@ -151,6 +164,7 @@ function render() {
       <div>${num(t.fin)}</div><div class="total-box">${total(t)}</div></div>`;
   });
   board.innerHTML = h + `<div class="legend"><span><i></i>ALIVE</span><span><i style="background:#f5b800"></i>KNOCKED</span><span><i style="background:#e3262f"></i>ELIMINATED</span></div>`;
+  if (!showPred) $('photo-slot').style.bottom = (40 + board.offsetHeight) + 'px';
 }
 
 function renderPrediction(living, anim, card) {
@@ -173,15 +187,26 @@ function renderPrediction(living, anim, card) {
     </div>`).join('');
 }
 
+let colorKey = '';
+const closeBox = () => $('color-box').style.display = 'none';
+const saveColor = v => { if (v) db.ref(SYNC_PATH + '/config/' + colorKey).set(v.trim()); closeBox(); };
+
 document.addEventListener('click', e => {
   const target = picker && e.target.closest('[data-var]');
   if (!target) return;
   e.preventDefault();
-  const key = target.dataset.var;
-  const now = getComputedStyle(document.documentElement).getPropertyValue('--' + key).trim();
-  const next = prompt(`Editing Color for element: ${key}\nEnter Hex or Color Code:`, now);
-  if (next) db.ref(SYNC_PATH + '/config/' + key).set(next.trim());
+  colorKey = target.dataset.var;
+  $('color-title').innerText = 'Color: ' + colorKey;
+  $('color-value').value = getComputedStyle(document.documentElement).getPropertyValue('--' + colorKey).trim();
+  $('color-box').style.display = 'block';
 });
+
+$('color-pick').onclick = async () => {
+  if (!window.EyeDropper) return alert('Screen picker ke liye desktop Chrome ya Edge use karo.');
+  try { saveColor((await new EyeDropper().open()).sRGBHex); } catch (err) {}
+};
+$('color-save').onclick = () => saveColor($('color-value').value);
+$('color-cancel').onclick = closeBox;
 
 setInterval(() => {
   $('board').style.opacity = $('prediction-container').style.opacity = '0';
